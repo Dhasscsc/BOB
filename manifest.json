@@ -1,7 +1,7 @@
 {
   "name": "தினசரி வரவு செலவு",
   "short_name": "வரவு செலவு",
-  "start_url": "./cashbook.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
