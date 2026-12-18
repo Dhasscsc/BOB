@@ -218,6 +218,7 @@ function importJ(el){const f=el.files[0];if(!f)return;const rd=new FileReader();
  if(!d.recs)throw 0;if(!confirm('தற்போதைய தரவு மாற்றப்படும். தொடரவா?'))return;d.recs.forEach(r=>r.ts=Date.now());S=d;persist();init();autoPush();alert('Import முடிந்தது')}catch(e){alert('தவறான கோப்பு')}};rd.readAsText(f);el.value=''}
 function addCat(){const t=$('nType').value,c=$('nCat').value.trim();if(!c)return;if(!S.cats[t].includes(c))S.cats[t].push(c);persist();$('nCat').value='';fillCat();fillFilter();alert('சேர்க்கப்பட்டது')}
 
+function setSync(t){$('sync').textContent=t}
 function saveUrl(){S.url=$('gas').value.trim();persist();setSync('URL சேமிக்கப்பட்டது');syncNow()}
 let syncing=false,again=false;
 function autoPush(){if(!S.url)return;if(syncing){again=true;return}clearTimeout(syncT);syncT=setTimeout(()=>syncNow(),800)}
