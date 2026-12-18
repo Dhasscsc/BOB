@@ -118,10 +118,9 @@ td.n,th.n{text-align:right}
     <label>Apps Script Web App URL</label><input id="gas" placeholder="https://script.google.com/macros/s/.../exec">
     <div class="acts">
       <button class="btn" onclick="saveUrl()">URL சேமி</button>
-      <button class="btn s" onclick="pushNow()">⬆ அனுப்பு</button>
-      <button class="btn g" onclick="pullNow()">⬇ பெறு</button>
+      <button class="btn s" onclick="syncNow()">⟳ இப்போது ஒத்திசை</button>
     </div>
-    <p style="font-size:12px;color:var(--mut)">புதிய பதிவு சேமித்தவுடன் தானாக அனுப்பப்படும். "பெறு" என்றால் Sheet தரவு இந்த மொபைலில் மாற்றப்படும்.</p>
+    <p style="font-size:12px;color:var(--mut)">தானியங்கி ஒத்திசைவு: ஆப் திறக்கும்போதும், பதிவு சேமிக்கும்போதும், ஒவ்வொரு நிமிடமும் எல்லா மொபைலும் Sheet-உம் தானாக இணையும். எதுவும் அழியாது (ஒன்றிணைக்கும்).</p>
   </div>
   <div class="card">
     <b>💾 காப்பு (Backup)</b>
@@ -151,6 +150,7 @@ const DEF={வரவு:['BOB கடன் தொகை','நகை விற்
            செலவு:['நகை திருப்பு','வெளிக்கடன் செலுத்தல்','வட்டி செலுத்தல்','வீட்டு செலவு','மற்ற செலவு']};
 let S=load();let type='வரவு';let editId=null;let syncT=null;
 function load(){try{const d=JSON.parse(localStorage.getItem(K));if(d&&d.recs)return d}catch(e){}return{recs:[],cats:DEF,url:'https://script.google.com/macros/s/AKfycbxrf9MD6W7GKx2o_DrXGNsIV1baXpgVJcZb_Trelhutg_v472m7pTbUS00xGGlMU6j8/exec'}}
+const live=()=>S.recs.filter(r=>!r.del);
 function persist(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 const $=id=>document.getElementById(id);
 const fmt=n=>'₹'+Number(n||0).toLocaleString('en-IN');
@@ -172,22 +172,22 @@ function resetForm(){editId=null;$('amt').value='';$('party').value='';$('note')
 function save(){
  const a=parseFloat($('amt').value);if(!a||a<=0){alert('தொகையை உள்ளிடவும்');return}
  const r={id:editId||('r'+Date.now()),date:$('dt').value||today(),time:$('tm').value||nowT(),type,cat:$('cat').value,
-  party:$('party').value.trim(),amt:a,note:$('note').value.trim()};
+  party:$('party').value.trim(),amt:a,note:$('note').value.trim(),ts:Date.now()};
  if(editId){S.recs=S.recs.map(x=>x.id==editId?r:x)}else S.recs.push(r);
  persist();resetForm();renderSum();renderList();autoPush();
 }
 function sorted(a){return a.slice().sort((x,y)=>(y.date+y.time).localeCompare(x.date+x.time))}
-function renderSum(){let i=0,o=0;S.recs.forEach(r=>r.type=='வரவு'?i+=r.amt:o+=r.amt);
+function renderSum(){let i=0,o=0;live().forEach(r=>r.type=='வரவு'?i+=r.amt:o+=r.amt);
  $('sIn').textContent=fmt(i);$('sOut').textContent=fmt(o);const b=i-o;$('sBal').textContent=fmt(b);$('sBal').className=b<0?'out':'in'}
 function renderList(){
  const d=$('fDate').value,c=$('fCat').value,q=$('fSearch').value.toLowerCase();
- let L=sorted(S.recs).filter(r=>(!d||r.date==d)&&(!c||r.cat==c)&&(!q||(r.party+' '+r.note).toLowerCase().includes(q)));
+ let L=sorted(live()).filter(r=>(!d||r.date==d)&&(!c||r.cat==c)&&(!q||(r.party+' '+r.note).toLowerCase().includes(q)));
  $('list').innerHTML=L.length?L.map(r=>`<div class="item"><div class="l"><b>${esc(r.cat)}</b>${r.party?' — '+esc(r.party):''}
   <div class="t">${dmy(r.date)} • ${t12(r.time)}${r.note?' • '+esc(r.note):''}</div>
   <button class="x" style="color:var(--pri)" onclick="edit('${r.id}')">✏ திருத்து</button> <button class="x" onclick="del('${r.id}')">🗑 நீக்கு</button></div>
   <div class="a ${r.type=='வரவு'?'in':'out'}">${r.type=='வரவு'?'+':'-'}${fmt(r.amt)}</div></div>`).join(''):'<div class="empty">பதிவுகள் இல்லை</div>'}
 function clearF(){$('fDate').value='';$('fCat').value='';$('fSearch').value='';renderList()}
-function del(id){if(!confirm('நீக்கலாமா?'))return;S.recs=S.recs.filter(r=>r.id!=id);persist();renderSum();renderList();autoPush()}
+function del(id){if(!confirm('நீக்கலாமா?'))return;S.recs=S.recs.map(r=>r.id==id?Object.assign({},r,{del:true,ts:Date.now()}):r);persist();renderSum();renderList();autoPush()}
 function edit(id){const r=S.recs.find(x=>x.id==id);if(!r)return;editId=id;setType(r.type);$('cat').value=r.cat;$('party').value=r.party;
  $('amt').value=r.amt;$('dt').value=r.date;$('tm').value=r.time;$('note').value=r.note;$('saveBtn').textContent='புதுப்பி';$('cancelBtn').style.display='block';
  tab(1,document.querySelector('.tabs button'))}
@@ -196,7 +196,7 @@ function quick(n){const e=new Date(),s=new Date();s.setDate(s.getDate()-n);
 let RL=[];
 function renderReport(){
  const f=$('rFrom').value,t=$('rTo').value;
- RL=S.recs.filter(r=>(!f||r.date>=f)&&(!t||r.date<=t)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+ RL=live().filter(r=>(!f||r.date>=f)&&(!t||r.date<=t)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
  let i=0,o=0;const cs={};RL.forEach(r=>{r.type=='வரவு'?i+=r.amt:o+=r.amt;const k=r.type+'|'+r.cat;cs[k]=(cs[k]||0)+r.amt});
  const crow=Object.keys(cs).sort().map(k=>{const[a,b]=k.split('|');return`<tr><td>${a}</td><td>${esc(b)}</td><td class="n ${a=='வரவு'?'in':'out'}">${fmt(cs[k])}</td></tr>`}).join('');
  let run=0;
@@ -215,22 +215,40 @@ function csv(){renderReport();const h='தேதி,நேரம்,பிரி
  dl('cashbook_'+today()+'.csv','\ufeff'+h+RL.map(r=>[r.date,r.time,r.type,r.cat,r.party,r.amt,r.note].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv')}
 function exportJ(){dl('cashbook_backup_'+today()+'.json',JSON.stringify(S),'application/json')}
 function importJ(el){const f=el.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(rd.result);
- if(!d.recs)throw 0;if(!confirm('தற்போதைய தரவு மாற்றப்படும். தொடரவா?'))return;S=d;persist();init();alert('Import முடிந்தது')}catch(e){alert('தவறான கோப்பு')}};rd.readAsText(f);el.value=''}
+ if(!d.recs)throw 0;if(!confirm('தற்போதைய தரவு மாற்றப்படும். தொடரவா?'))return;d.recs.forEach(r=>r.ts=Date.now());S=d;persist();init();autoPush();alert('Import முடிந்தது')}catch(e){alert('தவறான கோப்பு')}};rd.readAsText(f);el.value=''}
 function addCat(){const t=$('nType').value,c=$('nCat').value.trim();if(!c)return;if(!S.cats[t].includes(c))S.cats[t].push(c);persist();$('nCat').value='';fillCat();fillFilter();alert('சேர்க்கப்பட்டது')}
 
-function saveUrl(){S.url=$('gas').value.trim();persist();setSync('URL சேமிக்கப்பட்டது')}
-function setSync(t){$('sync').textContent=t}
-function autoPush(){if(!S.url)return;clearTimeout(syncT);syncT=setTimeout(pushNow,1500)}
-async function pushNow(){if(!S.url){alert('முதலில் URL சேமிக்கவும்');return}
- setSync('⏳ அனுப்புகிறது...');
- try{const r=await fetch(S.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'save',recs:S.recs})});
-  const j=await r.json();setSync(j.ok?'✅ ஒத்திசைந்தது '+new Date().toLocaleTimeString('ta-IN'):'⚠ பிழை')}catch(e){setSync('⚠ இணையம்/URL சரிபார்க்கவும்')}}
-async function pullNow(){if(!S.url){alert('முதலில் URL சேமிக்கவும்');return}
- if(!confirm('Sheet தரவு இந்த மொபைலில் மாற்றப்படும். தொடரவா?'))return;setSync('⏳ பெறுகிறது...');
- try{const r=await fetch(S.url+'?action=load');const j=await r.json();if(j.ok){S.recs=j.recs;persist();renderSum();renderList();setSync('✅ பெறப்பட்டது')}else setSync('⚠ பிழை')}catch(e){setSync('⚠ இணையம்/URL சரிபார்க்கவும்')}}
+function saveUrl(){S.url=$('gas').value.trim();persist();setSync('URL சேமிக்கப்பட்டது');syncNow()}
+let syncing=false,again=false;
+function autoPush(){if(!S.url)return;if(syncing){again=true;return}clearTimeout(syncT);syncT=setTimeout(()=>syncNow(),800)}
+async function syncNow(){
+ if(!S.url)return;if(syncing){again=true;return}
+ syncing=true;setSync('⏳ ஒத்திசைக்கிறது...');
+ try{
+  const r=await fetch(S.url+(S.url.includes('?')?'&':'?')+'action=load&t='+Date.now());
+  const j=await r.json();if(!j.ok)throw new Error('load');
+  const m={};(j.recs||[]).forEach(x=>m[x.id]=x);
+  const L={};S.recs.forEach(x=>L[x.id]=x);
+  const out=[],push=[];
+  new Set([...Object.keys(L),...Object.keys(m)]).forEach(id=>{const a=L[id],b=m[id];
+   if(a&&!b){out.push(a);push.push(a)}
+   else if(b&&!a){out.push(b)}
+   else if((a.ts||0)>(b.ts||0)){out.push(a);push.push(a)}
+   else out.push(b)});
+  S.recs=out;persist();renderSum();renderList();
+  if(push.length){
+   const p=await fetch(S.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'upsert',recs:push})});
+   const pj=await p.json();if(!pj.ok)throw new Error('push')}
+  setSync('✅ ஒத்திசைந்தது '+new Date().toLocaleTimeString('ta-IN',{hour:'2-digit',minute:'2-digit'}))
+ }catch(e){setSync('⚠ ஒத்திசைவு தோல்வி — தானாக மீண்டும் முயலும்')}
+ syncing=false;if(again){again=false;setTimeout(syncNow,500)}}
 
-function init(){if(!S.url){S.url='https://script.google.com/macros/s/AKfycbxrf9MD6W7GKx2o_DrXGNsIV1baXpgVJcZb_Trelhutg_v472m7pTbUS00xGGlMU6j8/exec';persist()}fillCat();fillFilter();$('gas').value=S.url||'';resetForm();renderSum();renderList();setSync(S.url?'☁ ஒத்திசைவு தயார்':'உள்ளூர் சேமிப்பு')}
+function init(){S.recs.forEach(r=>{if(!r.ts)r.ts=parseInt(String(r.id).slice(1))||1});if(!S.url){S.url='https://script.google.com/macros/s/AKfycbxrf9MD6W7GKx2o_DrXGNsIV1baXpgVJcZb_Trelhutg_v472m7pTbUS00xGGlMU6j8/exec';persist()}fillCat();fillFilter();$('gas').value=S.url||'';resetForm();renderSum();renderList();setSync(S.url?'☁ ஒத்திசைவு தயார்':'உள்ளூர் சேமிப்பு')}
 init();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow()});
+window.addEventListener('online',()=>syncNow());
+setInterval(()=>{if(!document.hidden)syncNow()},60000);
+syncNow();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 </script>
 </body>
