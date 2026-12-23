@@ -21,7 +21,7 @@ header h1{margin:0;font-size:18px}
 .hd{display:flex;align-items:center;gap:10px}.lg{background:#fff;border-radius:10px;padding:4px 6px;display:flex}.lg img{height:40px;width:auto}
 #sync{font-size:12px;opacity:.9}
 .tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--bd);z-index:5}
-.tabs button{flex:1;padding:12px 4px;border:0;background:none;font-size:14px;color:var(--mut)}
+.tabs button{flex:1;padding:12px 2px;border:0;background:none;font-size:12.5px;color:var(--mut)}
 .tabs button.on{color:var(--pri);font-weight:700;border-top:3px solid var(--pri)}
 .page{display:none;padding:12px}.page.on{display:block}
 .card{background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
@@ -49,7 +49,10 @@ th,td{border:1px solid var(--bd);padding:6px;text-align:left}th{background:#eef2
 td.n,th.n{text-align:right}
 .empty{text-align:center;color:var(--mut);padding:20px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.acts .btn{flex:1;min-width:120px}
-@media print{header,.tabs,.noprint{display:none!important}.page{display:none!important}#p3{display:block!important;padding:0}#rep{display:block!important}body{background:#fff}.card{box-shadow:none}}
+.x.e{color:var(--pri)}.onlyprint{display:none}
+.pf{display:flex;gap:6px;margin-bottom:8px}.pf button{flex:1;padding:8px;border-radius:8px;border:1px solid var(--bd);background:#fff;font-size:13px}.pf button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+@media print{body.pp #p3{display:none!important}body.pp #p5{display:block!important;padding:0}body.pp .onlyprint{display:block!important}
+header,.tabs,.noprint{display:none!important}.page{display:none!important}#p3{display:block!important;padding:0}#rep{display:block!important}body{background:#fff}.card{box-shadow:none}}
 </style>
 </head>
 <body>
@@ -137,9 +140,47 @@ td.n,th.n{text-align:right}
   </div>
 </div>
 
+<div class="page" id="p5">
+  <div class="sum">
+    <div><small>வர வேண்டியது</small><b class="in" id="plIn">0</b></div>
+    <div><small>கொடுக்க வேண்டியது</small><b class="out" id="plOut">0</b></div>
+    <div><small>மதிப்பிட்ட இருப்பு</small><b id="plBal">0</b></div>
+  </div>
+  <div style="font-size:12px;color:var(--mut);margin:6px 2px 0" id="plNow"></div>
+  <div class="card noprint" style="margin-top:12px">
+    <div class="tg">
+      <button class="in on" id="ptIn" onclick="setPT('வரவு')">⬇ வர வேண்டியது</button>
+      <button class="out" id="ptOut" onclick="setPT('செலவு')">⬆ கொடுக்க வேண்டியது</button>
+    </div>
+    <label>வகை</label><select id="pcat"></select>
+    <label>பெயர் / யாருக்கு / யாரிடமிருந்து</label><input id="pparty" placeholder="உதா: நகைக்கடை / ராமு">
+    <div class="row">
+      <div><label>தொகை (₹)</label><input id="pamt" type="number" inputmode="decimal" placeholder="0"></div>
+      <div><label>எப்போது (தேதி)</label><input id="pdue" type="date"></div>
+    </div>
+    <label>குறிப்பு</label><input id="pnote" placeholder="விருப்பம்">
+    <button class="btn full" id="psave" onclick="savePlan()">பிளானில் சேர்</button>
+    <button class="btn g full" id="pcancel" style="display:none" onclick="resetPlan()">திருத்தம் ரத்து</button>
+  </div>
+  <div class="card noprint">
+    <div class="pf" id="pf">
+      <button class="on" onclick="setPF('pending',this)">நிலுவை</button>
+      <button onclick="setPF('done',this)">முடிந்தவை</button>
+      <button onclick="setPF('all',this)">அனைத்தும்</button>
+    </div>
+    <div id="plList"></div>
+  </div>
+  <div class="acts noprint">
+    <button class="btn s" onclick="planWa()">WhatsApp</button>
+    <button class="btn" onclick="printPlan()">🖨 பிரிண்ட்</button>
+  </div>
+  <div id="planTbl" class="onlyprint"></div>
+</div>
+
 <nav class="tabs">
   <button class="on" onclick="tab(1,this)">➕ பதிவு</button>
   <button onclick="tab(2,this)">📋 பட்டியல்</button>
+  <button onclick="tab(5,this)">🗓 பிளானிங்</button>
   <button onclick="tab(3,this)">📊 ரிபோர்ட்</button>
   <button onclick="tab(4,this)">⚙ அமைப்பு</button>
 </nav>
@@ -149,7 +190,7 @@ const K='cashbook_v1';
 const DEF={வரவு:['BOB கடன் தொகை','நகை விற்பனை/திரும்ப','வெளியில் வசூல்','மற்ற வரவு'],
            செலவு:['நகை திருப்பு','வெளிக்கடன் செலுத்தல்','வட்டி செலுத்தல்','வீட்டு செலவு','மற்ற செலவு']};
 let S=load();let type='வரவு';let editId=null;let syncT=null;
-function load(){try{const d=JSON.parse(localStorage.getItem(K));if(d&&d.recs)return d}catch(e){}return{recs:[],cats:DEF,url:'https://script.google.com/macros/s/AKfycbxrf9MD6W7GKx2o_DrXGNsIV1baXpgVJcZb_Trelhutg_v472m7pTbUS00xGGlMU6j8/exec'}}
+function load(){try{const d=JSON.parse(localStorage.getItem(K));if(d&&d.recs)return d}catch(e){}return{recs:[],plans:[],cats:DEF,url:'https://script.google.com/macros/s/AKfycbxrf9MD6W7GKx2o_DrXGNsIV1baXpgVJcZb_Trelhutg_v472m7pTbUS00xGGlMU6j8/exec'}}
 const live=()=>S.recs.filter(r=>!r.del);
 function persist(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 const $=id=>document.getElementById(id);
@@ -161,7 +202,7 @@ const dmy=s=>{const p=s.split('-');return p[2]+'-'+p[1]+'-'+p[0]};
 const t12=t=>{let[h,m]=t.split(':').map(Number);const a=h>=12?'PM':'AM';h=h%12||12;return h+':'+pad(m)+' '+a};
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-function tab(n,b){document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));$('p'+n).classList.add('on');
+function tab(n,b){if(n==5)renderPlans();document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));$('p'+n).classList.add('on');
  document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
  if(n==2)renderList();if(n==3&&!$('rFrom').value)quick(0)}
 function setType(t){type=t;$('tIn').classList.toggle('on',t=='வரவு');$('tOut').classList.toggle('on',t=='செலவு');fillCat()}
@@ -215,36 +256,89 @@ function csv(){renderReport();const h='தேதி,நேரம்,பிரி
  dl('cashbook_'+today()+'.csv','\ufeff'+h+RL.map(r=>[r.date,r.time,r.type,r.cat,r.party,r.amt,r.note].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv')}
 function exportJ(){dl('cashbook_backup_'+today()+'.json',JSON.stringify(S),'application/json')}
 function importJ(el){const f=el.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(rd.result);
- if(!d.recs)throw 0;if(!confirm('தற்போதைய தரவு மாற்றப்படும். தொடரவா?'))return;d.recs.forEach(r=>r.ts=Date.now());S=d;persist();init();autoPush();alert('Import முடிந்தது')}catch(e){alert('தவறான கோப்பு')}};rd.readAsText(f);el.value=''}
+ if(!d.recs)throw 0;if(!confirm('தற்போதைய தரவு மாற்றப்படும். தொடரவா?'))return;d.recs.forEach(r=>r.ts=Date.now());(d.plans=d.plans||[]).forEach(p=>p.ts=Date.now());S=d;persist();init();autoPush();alert('Import முடிந்தது')}catch(e){alert('தவறான கோப்பு')}};rd.readAsText(f);el.value=''}
 function addCat(){const t=$('nType').value,c=$('nCat').value.trim();if(!c)return;if(!S.cats[t].includes(c))S.cats[t].push(c);persist();$('nCat').value='';fillCat();fillFilter();alert('சேர்க்கப்பட்டது')}
 
 function setSync(t){$('sync').textContent=t}
 function saveUrl(){S.url=$('gas').value.trim();persist();setSync('URL சேமிக்கப்பட்டது');syncNow()}
 let syncing=false,again=false;
 function autoPush(){if(!S.url)return;if(syncing){again=true;return}clearTimeout(syncT);syncT=setTimeout(()=>syncNow(),800)}
+function mergeL(local,remote){const m={},L={};(remote||[]).forEach(x=>m[x.id]=x);(local||[]).forEach(x=>L[x.id]=x);const out=[],push=[];
+ new Set([...Object.keys(L),...Object.keys(m)]).forEach(id=>{const a=L[id],b=m[id];
+  if(a&&!b){out.push(a);push.push(a)}
+  else if(b&&!a){out.push(b)}
+  else if((a.ts||0)>(b.ts||0)){out.push(a);push.push(a)}
+  else out.push(b)});
+ return{out:out,push:push}}
 async function syncNow(){
  if(!S.url)return;if(syncing){again=true;return}
  syncing=true;setSync('⏳ ஒத்திசைக்கிறது...');
  try{
   const r=await fetch(S.url+(S.url.includes('?')?'&':'?')+'action=load&t='+Date.now());
-  const j=await r.json();if(!j.ok)throw new Error('load');
-  const m={};(j.recs||[]).forEach(x=>m[x.id]=x);
-  const L={};S.recs.forEach(x=>L[x.id]=x);
-  const out=[],push=[];
-  new Set([...Object.keys(L),...Object.keys(m)]).forEach(id=>{const a=L[id],b=m[id];
-   if(a&&!b){out.push(a);push.push(a)}
-   else if(b&&!a){out.push(b)}
-   else if((a.ts||0)>(b.ts||0)){out.push(a);push.push(a)}
-   else out.push(b)});
-  S.recs=out;persist();renderSum();renderList();
-  if(push.length){
-   const p=await fetch(S.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'upsert',recs:push})});
-   const pj=await p.json();if(!pj.ok)throw new Error('push')}
+  const j=await r.json();if(!j.ok)throw new Error('load:'+(j.error||''));
+  const a=mergeL(S.recs,j.recs),b=mergeL(S.plans,j.plans);
+  S.recs=a.out;S.plans=b.out;persist();renderSum();renderList();renderPlans();
+  if(a.push.length||b.push.length){
+   const p=await fetch(S.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'upsert',recs:a.push,plans:b.push})});
+   const pj=await p.json();if(!pj.ok)throw new Error('push:'+(pj.error||''))}
   setSync('✅ ஒத்திசைந்தது '+new Date().toLocaleTimeString('ta-IN',{hour:'2-digit',minute:'2-digit'}))
- }catch(e){setSync('⚠ ஒத்திசைவு தோல்வி — தானாக மீண்டும் முயலும்')}
+ }catch(e){const m=String(e&&e.message||e);setSync('⚠ '+(/^(load|push):/.test(m)?'Sheet கோடு பிழை: '+m.slice(5,80):/Unexpected|JSON|token/i.test(m)?'Web app அணுகல் "Anyone" இல்லை / URL தவறு':'இணையம் அல்லது URL சரிபார்க்கவும்')+' — மீண்டும் முயலும்')}
  syncing=false;if(again){again=false;setTimeout(syncNow,500)}}
 
-function init(){S.recs.forEach(r=>{if(!r.ts)r.ts=parseInt(String(r.id).slice(1))||1});if(!S.url){S.url='https://script.google.com/macros/s/AKfycbxrf9MD6W7GKx2o_DrXGNsIV1baXpgVJcZb_Trelhutg_v472m7pTbUS00xGGlMU6j8/exec';persist()}fillCat();fillFilter();$('gas').value=S.url||'';resetForm();renderSum();renderList();setSync(S.url?'☁ ஒத்திசைவு தயார்':'உள்ளூர் சேமிப்பு')}
+// ---------- பிளானிங் ----------
+let planType='வரவு',planEdit=null,planF='pending';
+const rd=n=>Math.round(n*100)/100;
+const dd=due=>Math.round((new Date(due+'T00:00')-new Date(today()+'T00:00'))/864e5);
+const pend=()=>(S.plans||[]).filter(p=>!p.del&&!p.done&&p.amt>0);
+function planBal(){let i=0,o=0;live().forEach(r=>r.type=='வரவு'?i+=r.amt:o+=r.amt);return i-o}
+function setPT(t){planType=t;$('ptIn').classList.toggle('on',t=='வரவு');$('ptOut').classList.toggle('on',t=='செலவு');fillPCat()}
+function fillPCat(){const v=$('pcat').value;$('pcat').innerHTML=S.cats[planType].map(c=>`<option>${esc(c)}</option>`).join('');if(v&&S.cats[planType].includes(v))$('pcat').value=v}
+function resetPlan(){planEdit=null;['pamt','pparty','pnote','pdue'].forEach(i=>$(i).value='');$('psave').textContent='பிளானில் சேர்';$('pcancel').style.display='none'}
+function savePlan(){const a=parseFloat($('pamt').value);if(!a||a<=0){alert('தொகையை உள்ளிடவும்');return}
+ const old=planEdit?S.plans.find(x=>x.id==planEdit):null,paid=old?rd((old.orig||old.amt)-old.amt):0;
+ const p={id:planEdit||('p'+Date.now()),type:planType,cat:$('pcat').value,party:$('pparty').value.trim(),amt:a,orig:rd(a+paid),due:$('pdue').value,note:$('pnote').value.trim(),done:false,ts:Date.now()};
+ if(planEdit)S.plans=S.plans.map(x=>x.id==planEdit?p:x);else S.plans.push(p);
+ persist();resetPlan();renderPlans();autoPush()}
+function editPlan(id){const p=S.plans.find(x=>x.id==id);if(!p)return;planEdit=id;setPT(p.type);$('pcat').value=p.cat;$('pparty').value=p.party||'';$('pamt').value=p.amt;$('pdue').value=p.due||'';$('pnote').value=p.note||'';
+ $('psave').textContent='புதுப்பி';$('pcancel').style.display='block';window.scrollTo(0,0)}
+function delPlan(id){if(!confirm('நீக்கலாமா?'))return;S.plans=S.plans.map(p=>p.id==id?Object.assign({},p,{del:true,ts:Date.now()}):p);persist();renderPlans();autoPush()}
+function setPF(f,b){planF=f;document.querySelectorAll('#pf button').forEach(x=>x.classList.remove('on'));b.classList.add('on');renderPlans()}
+function donePlan(id){const p=S.plans.find(x=>x.id==id);if(!p)return;const isIn=p.type=='வரவு';
+ let v=prompt((isIn?'எவ்வளவு பெற்றீர்கள்?':'எவ்வளவு செலுத்தினீர்கள்?')+' (மீதம் ₹'+p.amt+')',p.amt);if(v===null)return;v=parseFloat(v);if(!(v>0)){alert('சரியான தொகை உள்ளிடவும்');return}
+ if(v>p.amt)v=p.amt;const now=Date.now();
+ S.recs.push({id:'r'+now,date:today(),time:nowT(),type:p.type,cat:p.cat,party:p.party||'',amt:v,note:(p.note?p.note+' • ':'')+'பிளான்',ts:now});
+ p.amt=rd(p.amt-v);if(p.amt<=0){p.amt=0;p.done=true}p.ts=now;
+ persist();renderSum();renderList();renderPlans();autoPush()}
+function dueTag(p){if(!p.due)return 'தேதி இல்லை';const d=dd(p.due),s=dmy(p.due);if(p.done||p.amt<=0)return s;
+ return s+(d<0?` <b class="out">⚠ ${-d} நாள் தாமதம்</b>`:d==0?' <b style="color:#d97706">இன்று</b>':' • '+d+' நாளில்')}
+function planItem(p){const isIn=p.type=='வரவு',dn=p.done||p.amt<=0,paid=rd((p.orig||p.amt)-p.amt);
+ return `<div class="item" style="${dn?'opacity:.6':''}"><div class="l"><b>${isIn?'⬇':'⬆'} ${esc(p.cat)}</b>${p.party?' — '+esc(p.party):''}
+ <div class="t">${dueTag(p)}${p.note?' • '+esc(p.note):''}</div>
+ ${dn?'<div class="t">✅ முடிந்தது</div>':`<button class="x e" onclick="donePlan('${p.id}')">${isIn?'✔ பெற்றேன்':'✔ செலுத்தினேன்'}</button><button class="x e" onclick="editPlan('${p.id}')">✏ திருத்து</button>`}<button class="x" onclick="delPlan('${p.id}')">🗑 நீக்கு</button></div>
+ <div class="a ${isIn?'in':'out'}">${fmt(dn?(p.orig||0):p.amt)}${paid>0&&!dn?`<div class="t">மொத்தம் ${fmt(p.orig)}</div>`:''}</div></div>`}
+function planPrintHtml(rec,pay,bal){const logo=(document.querySelector('header img')||{}).src||'';
+ const P=pend().sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
+ const tbl=(t,title)=>{const L=P.filter(p=>p.type==t);return `<b>${title}</b><table style="margin:6px 0 12px"><tr><th>#</th><th>பெயர் / வகை</th><th>தேதி</th><th class="n">தொகை</th></tr>${L.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.party)}${p.party?'<br>':''}${esc(p.cat)}${p.note?' • '+esc(p.note):''}</td><td>${p.due?dmy(p.due):'-'}</td><td class="n">${fmt(p.amt)}</td></tr>`).join('')||'<tr><td colspan=4>இல்லை</td></tr>'}<tr><th colspan=3>மொத்தம்</th><th class="n">${fmt(t=='வரவு'?rec:pay)}</th></tr></table>`};
+ return `<div class="card"><div style="display:flex;align-items:center;gap:10px">${logo?`<img src="${logo}" style="height:34px">`:''}<h3 style="margin:0">பிளானிங் அறிக்கை</h3></div>
+ <div style="font-size:12px;color:#667;margin:4px 0">${dmy(today())} நிலவரப்படி • தற்போதைய இருப்பு ${fmt(bal)}</div>
+ <div class="sum" style="margin:10px 0"><div><small>வர வேண்டியது</small><b class="in">${fmt(rec)}</b></div><div><small>கொடுக்க வேண்டியது</small><b class="out">${fmt(pay)}</b></div><div><small>மதிப்பிட்ட இருப்பு</small><b>${fmt(bal+rec-pay)}</b></div></div>
+ ${tbl('வரவு','அடுத்து வர வேண்டியவை')}${tbl('செலவு','கொடுக்க வேண்டியவை')}</div>`}
+function renderPlans(){if(!$('plList'))return;
+ const P=pend(),rec=P.filter(p=>p.type=='வரவு').reduce((s,p)=>s+p.amt,0),pay=P.filter(p=>p.type=='செலவு').reduce((s,p)=>s+p.amt,0),bal=planBal(),pb=bal+rec-pay;
+ $('plIn').textContent=fmt(rec);$('plOut').textContent=fmt(pay);$('plBal').textContent=fmt(pb);$('plBal').className=pb<0?'out':'in';
+ $('plNow').textContent='தற்போதைய இருப்பு '+fmt(bal)+' • எல்லாம் முடிந்தால் '+fmt(pb);
+ let L=(S.plans||[]).filter(p=>!p.del);
+ if(planF=='pending')L=L.filter(p=>!p.done&&p.amt>0);else if(planF=='done')L=L.filter(p=>p.done||p.amt<=0);
+ L.sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
+ $('plList').innerHTML=L.length?L.map(planItem).join(''):'<div class="empty">பதிவுகள் இல்லை</div>';
+ $('planTbl').innerHTML=planPrintHtml(rec,pay,bal)}
+function printPlan(){renderPlans();document.body.classList.add('pp');const off=()=>document.body.classList.remove('pp');window.onafterprint=off;window.print();setTimeout(off,1500)}
+function planWa(){const P=pend().sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')),line=p=>`${p.due?dmy(p.due):'-'} | ${p.party||p.cat} | ${p.cat} | ₹${p.amt}`;
+ const rec=P.filter(p=>p.type=='வரவு'),pay=P.filter(p=>p.type=='செலவு'),sum=L=>L.reduce((s,p)=>s+p.amt,0);
+ const m=`*பிளானிங் அறிக்கை* (${dmy(today())})\n\n*அடுத்து வர வேண்டியவை* ₹${sum(rec)}\n${rec.map(line).join('\n')||'-'}\n\n*கொடுக்க வேண்டியவை* ₹${sum(pay)}\n${pay.map(line).join('\n')||'-'}\n\nதற்போதைய இருப்பு: ₹${planBal()}\nமதிப்பிட்ட இருப்பு: ₹${planBal()+sum(rec)-sum(pay)}`;
+ window.open('https://wa.me/?text='+encodeURIComponent(m),'_blank')}
+
+function init(){S.plans=S.plans||[];S.plans.forEach(p=>{if(!p.ts)p.ts=1});S.recs.forEach(r=>{if(!r.ts)r.ts=parseInt(String(r.id).slice(1))||1});if(!S.url){S.url='https://script.google.com/macros/s/AKfycbxrf9MD6W7GKx2o_DrXGNsIV1baXpgVJcZb_Trelhutg_v472m7pTbUS00xGGlMU6j8/exec';persist()}fillCat();fillPCat();fillFilter();renderPlans();$('gas').value=S.url||'';resetForm();renderSum();renderList();setSync(S.url?'☁ ஒத்திசைவு தயார்':'உள்ளூர் சேமிப்பு')}
 init();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow()});
 window.addEventListener('online',()=>syncNow());
